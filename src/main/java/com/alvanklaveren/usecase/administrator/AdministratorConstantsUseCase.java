@@ -2,7 +2,7 @@ package com.alvanklaveren.usecase.administrator;
 
 import com.alvanklaveren.model.*;
 import com.alvanklaveren.repository.*;
-import org.apache.tomcat.util.codec.binary.Base64;
+import java.util.Base64;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -82,7 +82,7 @@ public class AdministratorConstantsUseCase {
     @Transactional
     public ConstantsDTO uploadImageAlt(Integer codeConstants, String fileContent){
 
-        byte[] imageByte = Base64.decodeBase64(fileContent);
+        byte[] imageByte = Base64.getDecoder().decode(fileContent);
 
         Constants constants = constantsRepository.getByCode(codeConstants);
 

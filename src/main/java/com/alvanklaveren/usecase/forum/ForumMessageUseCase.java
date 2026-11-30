@@ -312,7 +312,7 @@ public class ForumMessageUseCase {
     @Transactional
     public MessageImageDTO uploadImageAlt(Integer codeMessage, String fileContent){
 
-        byte[] imageByte = org.apache.tomcat.util.codec.binary.Base64.decodeBase64(fileContent);
+        byte[] imageByte = Base64.getUrlDecoder().decode(fileContent);
 
         Message message = null;
         if(codeMessage > 0) {

@@ -5,7 +5,7 @@ import com.alvanklaveren.model.*;
 import com.alvanklaveren.repository.*;
 import com.alvanklaveren.utils.StringLogic;
 import com.mysql.cj.util.StringUtils;
-import org.apache.tomcat.util.codec.binary.Base64;
+import java.util.Base64;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -303,7 +303,7 @@ public class GameShopUseCase {
     @Transactional
     public ProductDTO uploadImageAlt(Integer codeProduct, String fileContent){
 
-        byte[] imageByte = Base64.decodeBase64(fileContent);
+        byte[] imageByte = Base64.getDecoder().decode(fileContent);
 
         Product product = productRepository.findByCode(codeProduct)
                 .orElseThrow(() -> new RuntimeException("Could not find product with code: " + codeProduct));
