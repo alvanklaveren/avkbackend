@@ -65,7 +65,9 @@ public class ForumUserUseCase {
 
         String newPassword = randomPassword();
         PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-        forumUser.setPassword(passwordEncoder.encode(username + newPassword));
+
+        String newHash = passwordEncoder.encode(newPassword);
+        forumUser.setPassword(newHash);
         forumUser = forumUserRepository.save(forumUser);
 
         String to = forumUser.getEmailAddress();

@@ -57,9 +57,18 @@ public class TokenAuthenticationService {
         tokenMap.put("accessToken", accessToken);
         tokenMap.put("refreshToken", refreshToken);
 
-        String auth = new ObjectMapper().writeValueAsString(tokenMap);
+        res.setHeader(
+                SecurityConstants.HEADER_STRING,
+                accessToken
+        );
 
-        res.setHeader(SecurityConstants.HEADER_STRING, auth);
+        res.setHeader(
+                "X-Refresh-Token",
+                refreshToken
+        );
+
+        res.setHeader("Access-Control-Expose-Headers",
+                SecurityConstants.HEADER_STRING + ", X-Refresh-Token");
     }
 
     static Authentication getAuthentication(HttpServletRequest request, HttpServletResponse response) {

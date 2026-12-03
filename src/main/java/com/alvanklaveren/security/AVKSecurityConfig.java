@@ -1,5 +1,7 @@
 package com.alvanklaveren.security;
 
+import com.alvanklaveren.model.ForumUser;
+import com.alvanklaveren.repository.ForumUserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -7,7 +9,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -15,8 +16,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -33,6 +32,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
+import org.springframework.boot.CommandLineRunner;
+
 @Configuration
 @EnableWebSecurity
 public class AVKSecurityConfig {
@@ -47,34 +48,12 @@ public class AVKSecurityConfig {
             PasswordEncoder passwordEncoder,
             UserDetailsService userDetailsService) {
 
-        DaoAuthenticationProvider authenticationProvider =
-                new DaoAuthenticationProvider(userDetailsService) {
+        DaoAuthenticationProvider provider =
+                new DaoAuthenticationProvider(userDetailsService);
 
-                    @Override
-                    protected void additionalAuthenticationChecks(
-                            UserDetails userDetails,
-                            UsernamePasswordAuthenticationToken authentication)
-                            throws AuthenticationException {
+        provider.setPasswordEncoder(passwordEncoder);
 
-                        String newCredentials = authentication.getCredentials().toString()
-                                .replace(
-                                        authentication.getPrincipal().toString(),
-                                        userDetails.getUsername()
-                                );
-
-                        super.additionalAuthenticationChecks(
-                                userDetails,
-                                UsernamePasswordAuthenticationToken.unauthenticated(
-                                        userDetails.getUsername(),
-                                        newCredentials
-                                )
-                        );
-                    }
-                };
-
-        authenticationProvider.setPasswordEncoder(passwordEncoder);
-
-        return authenticationProvider;
+        return provider;
     }
 
     @Bean
@@ -121,18 +100,17 @@ public class AVKSecurityConfig {
 
                 // JWT login filter
                 .addFilterBefore(
+                        new JWTAuthorizationFilter(),
+                        UsernamePasswordAuthenticationFilter.class
+                )
+
+                .addFilterBefore(
                         new JWTAuthenticationFilter(
                                 "/backend/login",
                                 authenticationManager,
                                 tokenAuthenticationService
                         ),
-                        UsernamePasswordAuthenticationFilter.class
-                )
-
-                // JWT authorization filter
-                .addFilterBefore(
-                        new JWTAuthorizationFilter(),
-                        UsernamePasswordAuthenticationFilter.class
+                        JWTAuthorizationFilter.class
                 )
 
                 .exceptionHandling(exception -> exception
@@ -174,6 +152,7 @@ public class AVKSecurityConfig {
 
         configuration.setExposedHeaders(List.of(
                 HttpHeaders.AUTHORIZATION,
+                "X-Refresh-Token",
                 HttpHeaders.CONTENT_TYPE,
                 HttpHeaders.CONTENT_LENGTH
         ));

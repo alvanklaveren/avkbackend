@@ -1,4 +1,3 @@
-
 package com.alvanklaveren.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,6 +8,8 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
+import org.springframework.http.MediaType;
 
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,7 +22,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 
 import java.io.IOException;
 
-public class JWTAuthenticationFilter extends AbstractAuthenticationProcessingFilter {
+public class JWTAuthenticationFilter
+		extends AbstractAuthenticationProcessingFilter {
 
 	private final TokenAuthenticationService tokenAuthenticationService;
 	private final ObjectMapper objectMapper;
@@ -46,8 +48,16 @@ public class JWTAuthenticationFilter extends AbstractAuthenticationProcessingFil
 			FilterChain chain)
 			throws IOException, ServletException {
 
+		HttpServletRequest request = (HttpServletRequest) req;
+
+		// Only wrap requests that match the login endpoint.
+		if (!requiresAuthentication(request, (HttpServletResponse) res)) {
+			chain.doFilter(req, res);
+			return;
+		}
+
 		CachedBodyHttpServletRequest cachedRequest =
-				new CachedBodyHttpServletRequest((HttpServletRequest) req);
+				new CachedBodyHttpServletRequest(request);
 
 		super.doFilter(cachedRequest, res, chain);
 	}
@@ -63,8 +73,14 @@ public class JWTAuthenticationFilter extends AbstractAuthenticationProcessingFil
 				AccountCredentials.class
 		);
 
+		if (credentials.getUsername() == null
+				|| credentials.getPassword() == null) {
+			throw new org.springframework.security.authentication
+					.BadCredentialsException("Username and password are required");
+		}
+
 		UsernamePasswordAuthenticationToken authenticationToken =
-				new UsernamePasswordAuthenticationToken(
+				UsernamePasswordAuthenticationToken.unauthenticated(
 						credentials.getUsername(),
 						credentials.getPassword()
 				);
@@ -74,18 +90,36 @@ public class JWTAuthenticationFilter extends AbstractAuthenticationProcessingFil
 
 	@Override
 	protected void successfulAuthentication(
-			HttpServletRequest req,
-			HttpServletResponse res,
+			HttpServletRequest request,
+			HttpServletResponse response,
 			FilterChain chain,
-			Authentication auth)
+			Authentication authResult)
 			throws IOException, ServletException {
 
 		SecurityContext context = SecurityContextHolder.createEmptyContext();
-		context.setAuthentication(auth);
+		context.setAuthentication(authResult);
 		SecurityContextHolder.setContext(context);
 
-		tokenAuthenticationService.addAuthentication(res, auth.getName());
+		try {
+			tokenAuthenticationService.addAuthentication(
+					response,
+					authResult.getName()
+			);
+		} catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+			throw new ServletException("Could not generate authentication token", e);
+		}
 
-		chain.doFilter(req, res);
+		response.setStatus(HttpServletResponse.SC_OK);
+		response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+	}
+
+	@Override
+	protected void unsuccessfulAuthentication(
+			HttpServletRequest request,
+			HttpServletResponse response,
+			AuthenticationException failed)
+			throws IOException, ServletException {
+
+		super.unsuccessfulAuthentication(request, response, failed);
 	}
 }

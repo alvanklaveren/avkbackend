@@ -13,27 +13,36 @@ import java.io.IOException;
 public class JWTAuthorizationFilter extends GenericFilterBean {
 
     @Override
-    public void doFilter(ServletRequest request, ServletResponse response, FilterChain filterChain)
+    public void doFilter(ServletRequest request, ServletResponse response,
+                         FilterChain filterChain)
             throws IOException, ServletException {
 
-        //HttpServletRequest rq = (HttpServletRequest) request;
-        //ServletContext sc = rq.getServletContext();
+        HttpServletRequest httpRequest = (HttpServletRequest) request;
+        HttpServletResponse httpResponse = (HttpServletResponse) response;
+
+        // Do not check for a JWT on the login endpoint
+        if (httpRequest.getRequestURI().equals("/backend/login")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         try {
+            Authentication authentication =
+                    TokenAuthenticationService.getAuthentication(
+                            httpRequest, httpResponse);
 
-            Authentication authentication = TokenAuthenticationService.getAuthentication((HttpServletRequest) request,
-                    (HttpServletResponse) response);
-
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-
+            if (authentication != null) {
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authentication);
+            }
         } catch (JwtException ejwt) {
-
-            //log.error("Exception: ", ejwt);
-
-            ((HttpServletResponse) response).sendError(HttpServletResponse.SC_UNAUTHORIZED, ejwt.getMessage());
-            return; // SKIP FILTER CHAIN
+            httpResponse.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    ejwt.getMessage()
+            );
+            return;
         }
+
         filterChain.doFilter(request, response);
     }
-
 }
